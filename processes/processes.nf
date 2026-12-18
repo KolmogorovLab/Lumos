@@ -72,6 +72,7 @@ process callClair3 {
             --threads=${task.cpus} \
             --platform="ont" \
             --model_path=${modelPath} \
+            --sample_name=${params.genome_name} \
             --output="clair3_output"
         """
 }
@@ -291,8 +292,6 @@ def WAKHAN_DOCKER = 'docker://mkolmogo/wakhan:0.5.0dev'
 def WAKHAN_BIN = 50000
 
 process wakhanHapcorrect {
-    def genomeName = "Sample"
-
     container WAKHAN_DOCKER
     cpus 16
     memory '64 G'
@@ -312,13 +311,12 @@ process wakhanHapcorrect {
         """
         tabix ${tumorSmallPhasedVcf}
         wakhan hapcorrect --threads ${task.cpus} --reference ${reference} --target-bam ${tumorBam} --tumor-phased-vcf ${tumorSmallPhasedVcf} \
-          --genome-name Sample --out-dir-plots wakhan_hapcorrect --bin-size ${WAKHAN_BIN}  --phaseblocks-enable \
+          --genome-name ${params.genome_name} --out-dir-plots wakhan_hapcorrect --bin-size ${WAKHAN_BIN}  --phaseblocks-enable \
           --contigs ${params.contigs ?: 'chr1-22,chrX'} --copynumbers-subclonal-enable
         """
 }
 
 process wakhanCNA {
-    def genomeName = "Sample"
     container WAKHAN_DOCKER
     cpus 16
     memory '64 G'
@@ -342,14 +340,12 @@ process wakhanCNA {
         tabix ${tumorSmallPhasedVcf}
         cp -rL hapcorrect_input wakhan_cna
         wakhan cna --threads ${task.cpus} --reference ${reference} --target-bam ${tumorBam} --tumor-phased-vcf ${tumorSmallPhasedVcf} \
-          --genome-name Sample --use-sv-haplotypes --out-dir-plots wakhan_cna --bin-size ${WAKHAN_BIN}  --breakpoints ${severusSomaticVcf} --phaseblocks-enable \
+          --genome-name ${params.genome_name} --use-sv-haplotypes --out-dir-plots wakhan_cna --bin-size ${WAKHAN_BIN}  --breakpoints ${severusSomaticVcf} --phaseblocks-enable \
           --contigs ${params.contigs ?: 'chr1-22,chrX'} --copynumbers-subclonal-enable ${cosmic_arg}
 	"""
 }
 
 process wakhanHapcorrectTN {
-    def genomeName = "Sample"
-
     container WAKHAN_DOCKER
     cpus 16
     memory '64 G'
@@ -369,13 +365,12 @@ process wakhanHapcorrectTN {
         """
         tabix ${tumorSmallPhasedVcf}
         wakhan hapcorrect --threads ${task.cpus} --reference ${reference} --target-bam ${tumorBam} --normal-phased-vcf ${tumorSmallPhasedVcf} \
-          --genome-name Sample --out-dir-plots wakhan_hapcorrect --bin-size ${WAKHAN_BIN}  --phaseblocks-enable \
+          --genome-name ${params.genome_name} --out-dir-plots wakhan_hapcorrect --bin-size ${WAKHAN_BIN}  --phaseblocks-enable \
           --contigs ${params.contigs ?: 'chr1-22,chrX'} --copynumbers-subclonal-enable
         """
 }
 
 process wakhanCNATN {
-    def genomeName = "Sample"
     container WAKHAN_DOCKER
     cpus 16
     memory '64 G'
@@ -399,7 +394,7 @@ process wakhanCNATN {
         tabix ${tumorSmallPhasedVcf}
         cp -rL hapcorrect_input wakhan_cna
         wakhan cna --threads ${task.cpus} --reference ${reference} --target-bam ${tumorBam} --normal-phased-vcf ${tumorSmallPhasedVcf} \
-          --use-sv-haplotypes --genome-name Sample --out-dir-plots wakhan_cna --bin-size ${WAKHAN_BIN}  --breakpoints ${severusSomaticVcf} --phaseblocks-enable \
+          --use-sv-haplotypes --genome-name ${params.genome_name} --out-dir-plots wakhan_cna --bin-size ${WAKHAN_BIN}  --breakpoints ${severusSomaticVcf} --phaseblocks-enable \
           --contigs ${params.contigs ?: 'chr1-22,chrX'} --copynumbers-subclonal-enable ${cosmic_arg}
 	"""
 }
@@ -407,7 +402,7 @@ process wakhanCNATN {
 def DEEPSOMATIC_DOCKER = 'docker://google/deepsomatic:1.9.0'
 
 process deepsomaticTumorOnly {
-    def genomeName = "Sample"
+    def genomeName = params.genome_name
     def outDir = "deepsomatic_out"
 
     container DEEPSOMATIC_DOCKER
@@ -438,7 +433,7 @@ process deepsomaticTumorNormal {
     time '48.h'
     clusterOptions '--exclusive'
 
-    def genomeName = "Sample"
+    def genomeName = params.genome_name
     def outDir = "deepsomatic_out"
 
     input:

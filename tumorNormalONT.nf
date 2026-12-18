@@ -25,6 +25,8 @@ params.clair3_model   = null
 params.cpgs           = null
 params.cosmic         = null
 
+params.genome_name    = 'Sample'      // names Wakhan output and the DeepSomatic samples
+
 params.mode           = 'all'         // all | sv_cna | sv_cna_dmr
 
 params.aligned_input = 'false'        // 'true' | 'false'
