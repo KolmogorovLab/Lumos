@@ -26,7 +26,8 @@ params.cpgs           = null
 
 params.genome_name    = 'Sample'      // names Wakhan output and the DeepSomatic samples
 
-params.mode           = 'all'         // all | sv_cna | sv_cna_dmr
+params.skip           = null         // comma-separated stages to skip: dmr, snv.
+                                           // SV and CNA always run.
 
 params.contigs        = 'chr1-22,chrX' // Wakhan --contigs
 params.platform       = 'ont'         // ont | pacbio
@@ -39,6 +40,17 @@ params.aligned_normal = null
 params.aligned_tumor_bai  = null
 params.aligned_normal_bai = null     
 
+
+//SV and CNA always run; dmr and snv can be skipped individually.
+def SKIPPABLE = ['dmr','snv'] as Set
+def SKIP = (params.skip ?: '').toString().toLowerCase()
+             .split(',').collect{ it.trim() }.findAll{ it } as Set
+if (SKIP - SKIPPABLE)
+  error "--skip: unknown stage(s) ${(SKIP - SKIPPABLE).join(', ')}; " +
+        "skippable: ${SKIPPABLE.join(', ')}"
+
+def RUN_DMR = !('dmr' in SKIP)
+def RUN_SNV = !('snv' in SKIP)
 
 // ---------- subworkflow with alignment toggle + modes ----------
 workflow tumorNormalOntWorkflow {
@@ -56,10 +68,6 @@ workflow tumorNormalOntWorkflow {
     cpgs
 
   main:
-    def RUN_ALL     = (params.mode == 'all')
-    def RUN_SV_CNA  = (params.mode in ['all','sv_cna','sv_cna_dmr'])
-    def RUN_DMR     = (params.mode in ['all','sv_cna_dmr'])
-    def RUN_DEEPSOM = (params.mode == 'all')
 
     if (!(params.platform in ['ont','pacbio']))
       error "--platform must be 'ont' or 'pacbio', got '${params.platform}'"
@@ -147,34 +155,32 @@ workflow tumorNormalOntWorkflow {
     def methylationCh = Channel.empty()
     def deepSomCh = Channel.empty()
 
-    // 6) Severus + 7) WakhanCNA (if SV/CNA enabled)
-    if (RUN_SV_CNA) {
-      severusTumorNormal(
-        haplotagTumor.out.bam,
-        haplotagTumor.out.bam_idx,
-        haplotagNormal.out.bam,
-        haplotagNormal.out.bam_idx,
-        wakhanHapcorrectTN.out.rephasedVcf,
-        vntrAnnotation
-      )
+    // 6) Severus + 7) Wakhan CNA. Always run.
+    severusTumorNormal(
+      haplotagTumor.out.bam,
+      haplotagTumor.out.bam_idx,
+      haplotagNormal.out.bam,
+      haplotagNormal.out.bam_idx,
+      wakhanHapcorrectTN.out.rephasedVcf,
+      vntrAnnotation
+    )
 
-      // keep the 6th input from wakhanHapcorrect
-      wakhanCNATN(
-        bamCh,
-        baiCh,
-        reference,
-        wakhanHapcorrectTN.out.rephasedVcf,
-        severusTumorNormal.out.severusSomaticVcf,
-        wakhanHapcorrectTN.out.wakhanHPOutput
-      )
+    // keep the 6th input from wakhanHapcorrect
+    wakhanCNATN(
+      bamCh,
+      baiCh,
+      reference,
+      wakhanHapcorrectTN.out.rephasedVcf,
+      severusTumorNormal.out.severusSomaticVcf,
+      wakhanHapcorrectTN.out.wakhanHPOutput
+    )
 
-      severusSomaticVcfCh = severusTumorNormal.out.severusSomaticVcf
-      severusFullOutputCh = severusTumorNormal.out.severusFullOutput
-      wakhanFullOutputCh  = wakhanCNATN.out.wakhanOutput
-      wakhanDataOutputCh = wakhanHapcorrectTN.out.wakhanHPOutput
-    }
+    severusSomaticVcfCh = severusTumorNormal.out.severusSomaticVcf
+    severusFullOutputCh = severusTumorNormal.out.severusFullOutput
+    wakhanFullOutputCh  = wakhanCNATN.out.wakhanOutput
+    wakhanDataOutputCh = wakhanHapcorrectTN.out.wakhanHPOutput
 
-    // 8) Modkit (DMR/Stats) if enabled
+    // 8) Modkit pileups, DMR and stats (skip with --skip dmr)
     if (RUN_DMR) {
       modkitPileupByHaplotype(
         haplotagTumor.out.bam,
@@ -233,8 +239,8 @@ workflow tumorNormalOntWorkflow {
              modkitStatsTotal.out.stats)
     }
 
-    // 9) DeepSomatic only in 'all'
-    if (RUN_DEEPSOM) {
+    // 9) DeepSomatic (skip with --skip snv)
+    if (RUN_SNV) {
       deepsomaticTumorNormal(
         bamCh,
         baiCh,
@@ -276,7 +282,7 @@ workflow {
     if (!params.reference)    missing << '--reference'
     if (!params.vntr)         missing << '--vntr'
     if (!params.clair3_model) missing << '--clair3_model'
-    if (!params.cpgs)         missing << '--cpgs'
+    if (RUN_DMR && !params.cpgs) missing << '--cpgs (required unless --skip dmr)'
 
     def alignTrue = params.aligned_input.toString().toLowerCase() == 'false'
     if (alignTrue) {
@@ -291,7 +297,7 @@ workflow {
     }
     if (missing) error "Missing required arguments: ${missing.join(', ')}"
 
-    log.info "Mode: ${params.mode} | Pre-aligned input: ${params.aligned_input}"
+    log.info "Skipped: ${params.skip ?: 'none'} | Pre-aligned input: ${params.aligned_input}"
 
     // Provenance: what code, what settings, what containers. Written on
     // completion so a published result can always be traced back to a run.
@@ -345,7 +351,8 @@ workflow {
     ref_ch    = Channel.fromPath(params.reference,    checkIfExists:true)
     vntr_ch   = Channel.fromPath(params.vntr,         checkIfExists:true)
     clair3_ch = Channel.fromPath(params.clair3_model, checkIfExists:true)
-    cpgs_ch   = Channel.fromPath(params.cpgs,         checkIfExists:true)
+    cpgs_ch   = params.cpgs ? Channel.fromPath(params.cpgs, checkIfExists:true)
+                            : Channel.empty()
 
     out = tumorNormalOntWorkflow(
       readsT_ch, readsN_ch, pre_bam_ch, pre_bai_ch, pre_bamN_ch, pre_baiN_ch, ref_ch, vntr_ch, clair3_ch, cpgs_ch

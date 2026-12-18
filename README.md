@@ -69,7 +69,7 @@ nextflow run tumorOnlyONT.nf   --platform pacbio   --reads_tumor tumor.bam   --r
 --reference     Reference FASTA  
 --vntr          BED file of tandem repeats (must be ordered)(e.g. ./annot/human_GRCh38_no_alt_analysis_set.trf.bed)
 --clair3_model  Path to Clair3 model  
---cpgs          CpG island BED file required in sv_cna_dmr and all modes (e.g. ./annot/hg38_cpg_cleaned.bed)
+--cpgs          CpG island BED file, required unless --skip dmr (e.g. ./annot/hg38_cpg_cleaned.bed)
 ```
 
 ### Pre-existing bam alignment, use:
@@ -84,9 +84,12 @@ instead of `--reads_normal` / `--reads_tumor`
 ## ⚙️ Optional Parameters
 
 ```
---mode         sv_cna       Run only SV and CNA calling
-               sv_cna_dmr   Run SV, CNA, and DMR calling
-               all          Run SV, CNA, DMR, and somatic SNV calling (default)
+--skip         dmr          Skip methylation pileups, DMR and stats
+               snv          Skip somatic SNV calling with DeepSomatic
+               dmr,snv      Skip both
+                            Default: nothing skipped. Alignment, small-variant
+                            calling, phasing, haplotagging, SV and CNA always
+                            run and cannot be skipped.
 --platform     ont          ONT basecalls (default)
                pacbio       PacBio HiFi
 --genome_name  Sample       Sample name written into Clair3, Wakhan and
@@ -219,8 +222,8 @@ parameter, and whether the run was resumed.
 
 **Notes**
 - **Tumor-only:** omit `--reads_normal`; provide `--sv_pon` for Severus.
-- **Modes:** 
-  - `--mode sv_cna` runs **Severus** + **Wakhan**.  
-  - `--mode sv_cna_dmr` adds **DMR** from modkit.  
-  - `--mode all` runs all modules including **DeepSomatic**.
+- **Skipping stages:** SV (**Severus**) and CNA (**Wakhan**) always run, as do
+  alignment, **Clair3**, phasing and haplotagging. `--skip dmr` drops the modkit
+  stages; `--skip snv` drops **DeepSomatic**; `--skip dmr,snv` drops both. An
+  unrecognised value is an error rather than a silent no-op.
 - **Consistency:** tumor and normal BAMs are haplotagged by the same method to ensure consistent phasing.
