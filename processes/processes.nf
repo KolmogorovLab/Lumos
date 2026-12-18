@@ -169,8 +169,11 @@ process modkitStats{
         	path "${methylBed.simpleName}.stats.tsv", emit: stats
 
         script:
+            // PacBio basecallers call only 5mC, so asking for 'h' there yields
+            // zero-filled columns that look like a real "no 5hmC" measurement.
+            def modCodes = params.mod_codes ?: (params.platform == 'pacbio' ? 'm' : 'h,m')
             """
-            modkit stats ${methylBed} --regions ${cpgbed} -o ./${methylBed.simpleName}.stats.tsv --mod-codes "h,m" --threads ${task.cpus}
+            modkit stats ${methylBed} --regions ${cpgbed} -o ./${methylBed.simpleName}.stats.tsv --mod-codes "${modCodes}" --threads ${task.cpus}
             """
 }
 

@@ -3,7 +3,7 @@ nextflow.enable.dsl     = 2
 //nextflow.preview.output = true   //uncomment for for 25.04.2
 
 
-include { callClair3; phaseLongphase; severusTumorNormal; wakhanCNATN; wakhanHapcorrectTN; modkitDMR; modkitPileup; modkitPileupByHaplotype; deepsomaticTumorNormal } from "./processes/processes.nf"
+include { callClair3; phaseLongphase; severusTumorNormal; wakhanCNATN; wakhanHapcorrectTN; modkitDMR; modkitPileupTotal; modkitPileupByHaplotype; deepsomaticTumorNormal } from "./processes/processes.nf"
 include { alignMinimap2 as alignTumor } from "./processes/processes.nf"
 include { alignMinimap2 as alignNormal } from "./processes/processes.nf"
 include { fastaIndex as fastaIndex } from "./processes/processes.nf"
@@ -28,6 +28,10 @@ params.cosmic         = null
 params.genome_name    = 'Sample'      // names Wakhan output and the DeepSomatic samples
 
 params.mode           = 'all'         // all | sv_cna | sv_cna_dmr
+
+params.platform       = 'ont'         // ont | pacbio
+params.mod_codes      = null          // modkit mod codes; unset = the platform's
+                                      // defaults, ont 'h,m' and pacbio 'm'
 
 params.aligned_input = 'false'        // 'true' | 'false'
 params.aligned_tumor  = null
@@ -57,6 +61,9 @@ workflow tumorNormalOntWorkflow {
     def RUN_SV_CNA  = (params.mode in ['all','sv_cna','sv_cna_dmr'])
     def RUN_DMR     = (params.mode in ['all','sv_cna_dmr'])
     def RUN_DEEPSOM = (params.mode == 'all')
+
+    if (!(params.platform in ['ont','pacbio']))
+      error "--platform must be 'ont' or 'pacbio', got '${params.platform}'"
 
     // Unify BAM/BAI/REF_IDX depending on alignment mode
     def alignTrue = params.aligned_input.toString().toLowerCase() == 'false'

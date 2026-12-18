@@ -4,7 +4,7 @@ nextflow.enable.dsl     = 2
 
 
 include { alignMinimap2; callClair3; phaseLongphase; deepsomaticTumorOnly;
-          modkitDMR; modkitPileupByHaplotype; modkitPileup;
+          modkitDMR; modkitPileupByHaplotype; modkitPileupTotal;
           severusTumorOnly; haplotagWhatshap; wakhanCNA; wakhanHapcorrect } from "./processes/processes.nf"
 include { modkitStats as modkitStatsHP1   } from "./processes/processes.nf"
 include { modkitStats as modkitStatsHP2   } from "./processes/processes.nf"
@@ -24,6 +24,10 @@ params.cosmic = null
 params.genome_name = 'Sample'   // names Wakhan output and the DeepSomatic samples
 
 params.mode = 'all'         // all | sv_cna | sv_cna_dmr
+
+params.platform  = 'ont'    // ont | pacbio
+params.mod_codes = null     // modkit mod codes; unset = the platform's
+                            // defaults, ont 'h,m' and pacbio 'm'
 
 params.aligned_input = 'false'        // 'true' | 'false'
 params.aligned_tumor = null
@@ -48,6 +52,9 @@ workflow tumorOnlyOntWorkflow {
     def RUN_SV_CNA  = (params.mode in ['all','sv_cna','sv_cna_dmr'])
     def RUN_DMR     = (params.mode in ['all','sv_cna_dmr'])
     def RUN_DEEPSOM = (params.mode == 'all')
+
+    if (!(params.platform in ['ont','pacbio']))
+      error "--platform must be 'ont' or 'pacbio', got '${params.platform}'"
 
     // Unify BAM/BAI/REF_IDX depending on alignment mode
     def alignTrue = params.aligned_input.toString().toLowerCase() == 'false'
