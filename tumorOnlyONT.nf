@@ -19,12 +19,12 @@ params.vntr = null
 params.sv_pon = null
 params.clair3_model = null
 params.cpgs = null
-params.cosmic = null
 
 params.genome_name = 'Sample'   // names Wakhan output and the DeepSomatic samples
 
 params.mode = 'all'         // all | sv_cna | sv_cna_dmr
 
+params.contigs   = 'chr1-22,chrX'   // Wakhan --contigs
 params.platform  = 'ont'    // ont | pacbio
 params.mod_codes = null     // modkit mod codes; unset = the platform's
                             // defaults, ont 'h,m' and pacbio 'm'
@@ -45,7 +45,6 @@ workflow tumorOnlyOntWorkflow {
     svPanelOfNormals
     clair3Model
     cpgs
-    cosmic
 
   main:
     def RUN_ALL     = (params.mode == 'all')
@@ -141,8 +140,7 @@ workflow tumorOnlyOntWorkflow {
         reference,
         wakhanHapcorrect.out.rephasedVcf,
         severusTumorOnly.out.severusSomaticVcf,
-        wakhanHapcorrect.out.wakhanHPOutput,
-        cosmic
+        wakhanHapcorrect.out.wakhanHPOutput
       )
 
       severusSomaticVcfCh = severusTumorOnly.out.severusSomaticVcf
@@ -282,12 +280,8 @@ workflow {
     clair3_ch = Channel.fromPath(params.clair3_model, checkIfExists:true)
     cpgs_ch   = Channel.fromPath(params.cpgs,         checkIfExists:true)
 
-    cosmic_ch = params.cosmic 
-        ? Channel.fromPath(params.cosmic, checkIfExists:true)
-        : Channel.fromPath(file('NOFILE'))
-
     out = tumorOnlyOntWorkflow(
-      reads_ch, ref_ch, pre_bam_ch, pre_bai_ch, vntr_ch, svpon_ch, clair3_ch, cpgs_ch, cosmic_ch
+      reads_ch, ref_ch, pre_bam_ch, pre_bai_ch, vntr_ch, svpon_ch, clair3_ch, cpgs_ch
     )
 
     publish:
