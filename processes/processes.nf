@@ -162,8 +162,6 @@ process modkitStats{
         input:
             path methylBed
 		    path methylBedIdx
-            path reference
-            path referenceIdx
             path cpgbed
 
         output:
