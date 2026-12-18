@@ -293,6 +293,33 @@ workflow {
 
     log.info "Mode: ${params.mode} | Pre-aligned input: ${params.aligned_input}"
 
+    // Provenance: what code, what settings, what containers. Written on
+    // completion so a published result can always be traced back to a run.
+    workflow.onComplete = {
+      def stamp = new java.util.Date().format('yyyyMMdd_HHmmss')
+      file("pipeline.manifest.${stamp}.json").text = groovy.json.JsonOutput.prettyPrint(
+        groovy.json.JsonOutput.toJson([
+          pipeline: [ repository : workflow.repository,
+                      revision   : workflow.revision,
+                      commitId   : workflow.commitId,
+                      scriptId   : workflow.scriptId,
+                      nextflow   : workflow.nextflow.version.toString() ],
+          run     : [ runName    : workflow.runName,
+                      sessionId  : workflow.sessionId.toString(),
+                      start      : workflow.start.toString(),
+                      complete   : workflow.complete.toString(),
+                      duration   : workflow.duration.toString(),
+                      success    : workflow.success,
+                      resumed    : workflow.resume,
+                      exitStatus : workflow.exitStatus,
+                      commandLine: workflow.commandLine,
+                      launchDir  : workflow.launchDir.toString(),
+                      workDir    : workflow.workDir.toString() ],
+          params  : params
+        ]))
+      log.info "Run manifest: pipeline.manifest.${stamp}.json"
+    }
+
     
     // Build channels for whichever path we use
     readsT_ch = alignTrue
