@@ -3,7 +3,7 @@ nextflow.enable.dsl     = 2
 //nextflow.preview.output = true   //uncomment for for 25.04.2
 
 
-include { callClair3; phaseLongphase; severusTumorNormal; wakhanCNATN; wakhanHapcorrectTN; modkitDMR; modkitPileup; modkitPileupAllele; deepsomaticTumorNormal } from "./processes/processes.nf"
+include { callClair3; phaseLongphase; severusTumorNormal; wakhanCNATN; wakhanHapcorrectTN; modkitDMR; modkitPileup; modkitPileupByHaplotype; deepsomaticTumorNormal } from "./processes/processes.nf"
 include { alignMinimap2 as alignTumor } from "./processes/processes.nf"
 include { alignMinimap2 as alignNormal } from "./processes/processes.nf"
 include { fastaIndex as fastaIndex } from "./processes/processes.nf"
@@ -137,9 +137,8 @@ workflow tumorNormalOntWorkflow {
     def severusFullOutputCh = Channel.empty()
     def wakhanDataOutputCh = Channel.empty()
     def wakhanFullOutputCh  = Channel.empty()
-    def hp1Ch = Channel.empty(); def hp2Ch = Channel.empty()
-    def pileCh = Channel.empty(); def pile2Ch = Channel.empty(); def dmrCh = Channel.empty()
-    def statsHP1Ch = Channel.empty();  def statsHP2Ch = Channel.empty(); def statsTotalCh = Channel.empty()
+    // Every methylation file lands in methylation/, so they travel as one channel
+    def methylationCh = Channel.empty()
     def deepSomCh = Channel.empty()
 
     // 6) Severus + 7) WakhanCNA (if SV/CNA enabled)
@@ -172,14 +171,15 @@ workflow tumorNormalOntWorkflow {
 
     // 8) Modkit (DMR/Stats) if enabled
     if (RUN_DMR) {
-      modkitPileupAllele(
+      modkitPileupByHaplotype(
         haplotagTumor.out.bam,
         haplotagTumor.out.bam_idx,
         reference,
-        refIdxCh
+        refIdxCh,
+	cpgs
       )
 
-      modkitPileup(
+      modkitPileupTotal(
         haplotagTumor.out.bam,
         haplotagTumor.out.bam_idx,
         reference,
@@ -188,41 +188,44 @@ workflow tumorNormalOntWorkflow {
       )
 
       modkitDMR(
-        modkitPileupAllele.out.HP1bed,
-        modkitPileupAllele.out.HP1bed_idx,
-        modkitPileupAllele.out.HP2bed,
-        modkitPileupAllele.out.HP2bed_idx,
+        modkitPileupByHaplotype.out.methylHp1,
+        modkitPileupByHaplotype.out.methylHp1Idx,
+        modkitPileupByHaplotype.out.methylHp2,
+        modkitPileupByHaplotype.out.methylHp2Idx,
         reference,
         refIdxCh,
         cpgs
       )
 
       modkitStatsHP1(
-        modkitPileupAllele.out.HP1bed,
-        modkitPileupAllele.out.HP1bed_idx,
+        modkitPileupByHaplotype.out.methylHp1,
+        modkitPileupByHaplotype.out.methylHp1Idx,
         cpgs
       )
 
       modkitStatsHP2(
-        modkitPileupAllele.out.HP2bed,
-        modkitPileupAllele.out.HP2bed_idx,
+        modkitPileupByHaplotype.out.methylHp2,
+        modkitPileupByHaplotype.out.methylHp2Idx,
         cpgs
       )
 
       modkitStatsTotal(
-        modkitPileup.out.pileupbed,
-        modkitPileup.out.pileupbed_idx,
+        modkitPileupTotal.out.methylTotal,
+        modkitPileupTotal.out.methylTotalIdx,
         cpgs
       )
 
-      hp1Ch   = modkitPileupAllele.out.HP1bed
-      hp2Ch   = modkitPileupAllele.out.HP2bed
-      pileCh  = modkitPileup.out.pileupbed
-      pile2Ch = modkitPileup.out.pileupbed_subset
-      dmrCh   = modkitDMR.out.DMRbed
-      statsHP1Ch   = modkitStatsHP1.out.stats
-      statsHP2Ch   = modkitStatsHP2.out.stats
-      statsTotalCh = modkitStatsTotal.out.stats
+      // The authoritative list of what gets published to methylation/
+      methylationCh = modkitPileupByHaplotype.out.methylHp1
+        .mix(modkitPileupByHaplotype.out.methylHp2,
+             modkitPileupByHaplotype.out.methylHp1CpgIslands,
+             modkitPileupByHaplotype.out.methylHp2CpgIslands,
+             modkitPileupTotal.out.methylTotal,
+             modkitPileupTotal.out.methylTotalCpgIslands,
+             modkitDMR.out.dmrHp1Hp2,
+             modkitStatsHP1.out.stats,
+             modkitStatsHP2.out.stats,
+             modkitStatsTotal.out.stats)
     }
 
     // 9) DeepSomatic only in 'all'
@@ -256,14 +259,7 @@ workflow tumorNormalOntWorkflow {
     deepsomaticOutput      = deepSomCh
 
     // Methylation
-    modkitPileupAlleleBED1 = hp1Ch
-    modkitPileupAlleleBED2 = hp2Ch
-    modkitPileupOut        = pileCh
-    modkitPileup2Out       = pile2Ch
-    modkitDMROut           = dmrCh
-    modkitStatsHP1Out      = statsHP1Ch
-    modkitStatsHP2Out      = statsHP2Ch
-    modkitStatsTotalOut    = statsTotalCh
+    methylationOut         = methylationCh
 }
 
 // ---------- entry workflow (publish/output) ----------
@@ -338,14 +334,7 @@ workflow {
         wakhanFullOutput       = out.wakhanFullOutput
         wakhanDataOutput       = out.wakhanDataOutput
         deepsomaticOutput      = out.deepsomaticOutput
-        modkitPileupAlleleBED1 = out.modkitPileupAlleleBED1
-        modkitPileupAlleleBED2 = out.modkitPileupAlleleBED2
-        modkitPileupOut        = out.modkitPileupOut
-        modkitPileupClean      = out.modkitPileup2Out
-        modkitDMROut           = out.modkitDMROut
-        modkitStatsHP1Out      = out.modkitStatsHP1Out
-        modkitStatsHP2Out      = out.modkitStatsHP2Out
-        modkitStatsTotalOut    = out.modkitStatsTotalOut
+        methylationOut         = out.methylationOut
 	
 }
   output {
@@ -359,14 +348,7 @@ workflow {
     wakhanFullOutput       { path 'wakhan'  }
     wakhanDataOutput       { path 'wakhan'  }
     deepsomaticOutput      { path 'deepsomatic' }
-    modkitPileupAlleleBED1 { path 'methylation' }
-    modkitPileupAlleleBED2 { path 'methylation' }
-    modkitPileupOut        { path 'methylation' }
-    modkitPileupClean      { path 'methylation' }
-    modkitDMROut           { path 'methylation' }
-    modkitStatsHP1Out      { path 'methylation' }
-    modkitStatsHP2Out      { path 'methylation' }
-    modkitStatsTotalOut    { path 'methylation' }
+    methylationOut         { path 'methylation' }
   }
 
 

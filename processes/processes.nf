@@ -146,10 +146,11 @@ process modkitDMR{
             path cpgbed
 
         output:
-                path 'dmr.bed', emit:DMRbed
+                path 'dmr_hp1_vs_hp2.bed.gz', emit:dmrHp1Hp2
         script:
             """
-            modkit dmr pair -a ${hp1Bed} -b ${hp2Bed} -o ./dmr.bed -r ${cpgbed} --ref ${reference} --base C --threads ${task.cpus}
+            modkit dmr pair -a ${hp1Bed} -b ${hp2Bed} -o ./dmr_hp1_vs_hp2.bed -r ${cpgbed} --ref ${reference} --base C --threads ${task.cpus}
+            bgzip dmr_hp1_vs_hp2.bed
             """
 }
 
@@ -173,36 +174,7 @@ process modkitStats{
             """
 }
 
-process modkitPileupAllele{
-        container MODKIT_DOCKER
-        cpus 28
-        memory '64 G'
-        time '10.h'
-
-        input:
-            path tumorBam
-            path tumorBamIdx
-            path reference
-            path referenceIdx
-
-	    output:
-            path 'haplotagged_1.bed.gz', emit:HP1bed
-            path 'haplotagged_2.bed.gz', emit:HP2bed
-            path 'haplotagged_1.bed.gz.tbi', emit:HP1bed_idx
-            path 'haplotagged_2.bed.gz.tbi', emit:HP2bed_idx
-
-        script:
-            """
-            modkit pileup ${tumorBam} . -t ${task.cpus} --combine-strands --cpg --ref ${reference} --no-filtering --partition-tag HP --prefix haplotagged
-            bgzip haplotagged_1.bed
-            tabix -p bed haplotagged_1.bed.gz
-            bgzip haplotagged_2.bed
-            tabix -p bed haplotagged_2.bed.gz
-            """     
-}
-
-
-process modkitPileup{
+process modkitPileupByHaplotype{
         container MODKIT_DOCKER
         cpus 28
         memory '64 G'
@@ -216,21 +188,53 @@ process modkitPileup{
 		    path cpgbed
 
 	    output:
-            path 'pileup.bed.gz', emit:pileupbed
-            path 'pileup.bed.gz.tbi', emit:pileupbed_idx
-            path 'pileup_cpg_subset.bed.gz',emit:pileupbed_subset
-            path 'pileup_cpg_subset.bed.gz.tbi', emit:pileupbed_subset_idx
+            path 'methyl_hp1.bed.gz', emit:methylHp1
+            path 'methyl_hp2.bed.gz', emit:methylHp2
+            path 'methyl_hp1.bed.gz.tbi', emit:methylHp1Idx
+            path 'methyl_hp2.bed.gz.tbi', emit:methylHp2Idx
+            path 'methyl_hp1_cpg_islands.bed.gz', emit:methylHp1CpgIslands
+            path 'methyl_hp2_cpg_islands.bed.gz', emit:methylHp2CpgIslands
 
         script:
             """
-            modkit pileup ${tumorBam} pileup.bed -t ${task.cpus} --combine-strands --cpg --ref ${reference} --no-filtering
-            bgzip pileup.bed
-            tabix -p bed pileup.bed.gz
-            bedtools intersect -a pileup.bed.gz -b ${cpgbed} -wa -wb > pileup_cpg.bed 
-            cut -f1-5,12,19-21 pileup_cpg.bed > pileup_cpg_subset.bed
-            bgzip pileup_cpg_subset.bed
-            tabix -p bed pileup_cpg_subset.bed.gz
-            """     
+            modkit pileup ${tumorBam} . -t ${task.cpus} --combine-strands --cpg --ref ${reference} --no-filtering --partition-tag HP --prefix methyl_hp
+            mv methyl_hp_1.bed methyl_hp1.bed
+            mv methyl_hp_2.bed methyl_hp2.bed
+            bgzip methyl_hp1.bed
+            tabix -p bed methyl_hp1.bed.gz
+            bgzip methyl_hp2.bed
+            tabix -p bed methyl_hp2.bed.gz
+            bedtools intersect -a methyl_hp1.bed.gz -b ${cpgbed} -wa -wb | bgzip > methyl_hp1_cpg_islands.bed.gz
+            bedtools intersect -a methyl_hp2.bed.gz -b ${cpgbed} -wa -wb | bgzip > methyl_hp2_cpg_islands.bed.gz
+            """
+}
+
+
+process modkitPileupTotal{
+        container MODKIT_DOCKER
+        cpus 28
+        memory '64 G'
+        time '10.h'
+
+        input:
+            path tumorBam
+            path tumorBamIdx
+            path reference
+            path referenceIdx
+		    path cpgbed
+
+	    output:
+            path 'methyl_total.bed.gz', emit:methylTotal
+            path 'methyl_total.bed.gz.tbi', emit:methylTotalIdx
+            path 'methyl_total_cpg_islands.bed.gz', emit:methylTotalCpgIslands
+
+        script:
+            """
+            modkit pileup ${tumorBam} methyl_total.bed -t ${task.cpus} --combine-strands --cpg --ref ${reference} --no-filtering
+            bgzip methyl_total.bed
+            tabix -p bed methyl_total.bed.gz
+            bedtools intersect -a methyl_total.bed.gz -b ${cpgbed} -wa -wb | bgzip > methyl_total_cpg_islands.bed.gz
+            """
 }
 
 def SEVERUS_DOCKER = 'docker://mkolmogo/severus:1.8dev'
