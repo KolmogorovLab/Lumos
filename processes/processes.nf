@@ -20,10 +20,12 @@ process alignMinimap2 {
         path 'aligned.bam.bai', emit: bam_idx
           
     script:
+        // ONT wants a shorter seed; the map-hifi preset sets its own.
+        def mm2Preset = params.platform == 'pacbio' ? 'map-hifi' : 'map-ont -k 17'
         """  
         samtools cat input_reads/* | \
           samtools fastq -TMm,Ml,MM,ML - | \
-          minimap2 -ax map-ont -k 17 -t ${task.cpus} -K 1G -y --eqx ${ref} - | \
+          minimap2 -ax ${mm2Preset} -t ${task.cpus} -K 1G -y --eqx ${ref} - | \
           samtools sort -@4 -m 4G > aligned.bam
         samtools index -@8 aligned.bam
         """
@@ -65,12 +67,15 @@ process callClair3 {
 
     
     script:
+        // Clair3 calls PacBio HiFi 'hifi'. --model_path is still required on both
+        // platforms; it goes away once the container ships models for each.
+        def clair3Platform = params.platform == 'pacbio' ? 'hifi' : 'ont'
         """
         /opt/bin/run_clair3.sh \
             --bam_fn=${alignedBam} \
             --ref_fn=${reference} \
             --threads=${task.cpus} \
-            --platform="ont" \
+            --platform="${clair3Platform}" \
             --model_path=${modelPath} \
             --sample_name=${params.genome_name} \
             --output="clair3_output"
@@ -96,8 +101,9 @@ process phaseLongphase {
 
     
     script:
+        def longphaseFlag = params.platform == 'pacbio' ? '--pb' : '--ont'
         """
-        longphase phase -s ${vcf} -b ${alignedBam} -r ${reference} -t ${task.cpus} -o longphase --ont
+        longphase phase -s ${vcf} -b ${alignedBam} -r ${reference} -t ${task.cpus} -o longphase ${longphaseFlag}
         bgzip longphase.vcf
         """
 }
@@ -423,7 +429,7 @@ process deepsomaticTumorOnly {
 
     script:
         """
-        ds_parallel_tumor_only.sh ${tumorBam} ${reference} ${outDir} ${genomeName}
+        ds_parallel_tumor_only.sh ${tumorBam} ${reference} ${outDir} ${genomeName} ${params.platform}
         """
 }
 
@@ -451,6 +457,6 @@ process deepsomaticTumorNormal {
 
     script:
         """
-        ds_parallel_tumor_normal.sh ${tumorBam} ${normalBam} ${reference} ${outDir} ${genomeName}-T ${genomeName}-N
+        ds_parallel_tumor_normal.sh ${tumorBam} ${normalBam} ${reference} ${outDir} ${genomeName}-T ${genomeName}-N ${params.platform}
         """
 }

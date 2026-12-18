@@ -6,8 +6,8 @@ set -eu
 ###e.g. singularity run -B /data deepsomatic_1.7.0.sif ./ds_paralel_tumor_only.sh ARGS
 ###Should be submitted to exlusive Slurm instance (by adding --exclusive to the submission command)
 
-if [ "$#" -ne 4 ]; then
-    echo "Usage ds_parallel_tumor_only.sh reads_tumor reference_fasta out_dir tumor_sample"
+if [ "$#" -ne 5 ]; then
+    echo "Usage ds_parallel_tumor_only.sh reads_tumor reference_fasta out_dir tumor_sample platform"
     exit 1
 fi
 
@@ -16,6 +16,24 @@ READS_TUMOR="$1"
 REF="$2"
 OUT_DIR="$3"
 TUMOR_SAMPLE="$4"
+PLATFORM="$5"
+
+#Everything that differs between platforms. The thresholds are tuned sensitivity
+#settings, not just a different model, so the switch has to carry them too.
+case "$PLATFORM" in
+  ont)
+    CHECKPOINT="/opt/models/deepsomatic/ont_tumor_only"
+    VSC_ARGS='--vsc_max_fraction_indels_for_non_target_sample 0.6 --vsc_max_fraction_snps_for_non_target_sample 0.6 --vsc_min_fraction_indels 0.1 --vsc_min_fraction_snps 0.05'
+    ;;
+  pacbio)
+    CHECKPOINT="/opt/models/deepsomatic/pacbio_tumor_only"
+    VSC_ARGS='--vsc_max_fraction_indels_for_non_target_sample 0.5 --vsc_max_fraction_snps_for_non_target_sample 0.5 --vsc_min_fraction_indels 0.1 --vsc_min_fraction_snps 0.02 --vsc_min_count_snps 1'
+    ;;
+  *)
+    echo "platform must be 'ont' or 'pacbio', got '$PLATFORM'" >&2
+    exit 1
+    ;;
+esac
 
 #Change with caution. Optimized for a single exlusive node with 56 CPUs
 #EXAMPLES_THREADS should be divisible by TF_JOBS
@@ -43,17 +61,16 @@ ulimit -u 10240 -n 16384
 time seq 0 $((EXAMPLES_THREADS - 1)) | parallel -j ${EXAMPLES_THREADS} -q --halt 2 --line-buffer /opt/deepvariant/bin/make_examples_somatic \
     --mode calling --ref "${REF}" --reads_tumor "${READS_TUMOR}" \
     --examples "${EXAMPLES}/make_examples_somatic.tfrecord@${EXAMPLES_THREADS}.gz" \
-    --checkpoint "/opt/models/deepsomatic/ont_tumor_only" --alt_aligned_pileup "diff_channels" \
+    --checkpoint "${CHECKPOINT}" --alt_aligned_pileup "diff_channels" \
     --min_mapping_quality "5" --parse_sam_aux_fields --partition_size "25000" --phase_reads \
     --pileup_image_width "99" --population_vcfs "/opt/models/deepsomatic/pons/AF_pacbio_PON_CoLoRSdb.GRCh38.AF0.05.vcf.gz" \
     --norealign_reads --sample_name_tumor "${TUMOR_SAMPLE}" --sort_by_haplotypes --track_ref_reads \
-    --trim_reads_for_pileup --vsc_max_fraction_indels_for_non_target_sample "0.6" \
-    --vsc_max_fraction_snps_for_non_target_sample "0.6" --vsc_min_fraction_indels "0.1" --vsc_min_fraction_snps "0.05" --task {}
+    --trim_reads_for_pileup ${VSC_ARGS} --task {}
 
 #call variants
 parallel --plus -j ${TF_JOBS} /opt/deepvariant/bin/call_variants \
     --outfile "${VAR_OUT}/call_variants_output_{0#}.tfrecord.gz" \
-    --examples {} --checkpoint "/opt/models/deepsomatic/ont_tumor_only" \
+    --examples {} --checkpoint "${CHECKPOINT}" \
     ::: `find "${EXAMPLES}" -name "make_examples*.gz"`
 
 #postprocess variants
