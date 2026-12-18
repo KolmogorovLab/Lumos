@@ -3,7 +3,8 @@
 This Nextflow (v25.10.0) workflow implements a full long-read somatic variant analysis pipeline.  
 It supports tumor–normal and tumor-only configurations, running on [Biowulf](https://hpc.nih.gov/) (Slurm scheduler).  
 
-**NOTE:** The implementation in the main branch is for ONT data, for HiFi input please use the `hifi` branch. 
+Both ONT and PacBio HiFi are supported from this branch, selected with
+`--platform` (the `hifi` branch is superseded).
 
 Currently, the pipeline includes the following steps:
 
@@ -31,6 +32,15 @@ nextflow run tumorNormalONT.nf   --reads_tumor tumor.bam   --reads_normal normal
 ```bash
 module load nextflow/25.10.0
 nextflow run tumorOnlyONT.nf   --reads_tumor tumor.bam   --reference hg38.fasta   --vntr vntr.bed   --sv_pon PoN_1000G_hg38.tsv.gz   --clair3_model clair3_models/ont --cpgs cpgs.bed
+```
+
+### PacBio HiFi
+
+Add `--platform pacbio` to either command. Everything else is unchanged; the
+file names still say `ONT` but both platforms run from these entry points.
+
+```bash
+nextflow run tumorOnlyONT.nf   --platform pacbio   --reads_tumor tumor.bam   --reference hg38.fasta   --vntr vntr.bed   --sv_pon PoN_1000G_hg38.tsv.gz   --clair3_model clair3_models/hifi --cpgs cpgs.bed
 ```
 
 > **Tip:** Always run inside an interactive session or with `sbatch` — **not** on the Biowulf head node.  
@@ -64,7 +74,7 @@ nextflow run tumorOnlyONT.nf   --reads_tumor tumor.bam   --reference hg38.fasta 
 
 ### Pre-existing bam alignment, use:
 ```
---aligned_input true --aligned_tumor BAM --aligned_tumor_bai BAI [--aligne_normal BAM --aligned_normal_bai BAI]
+--aligned_input true --aligned_tumor BAM --aligned_tumor_bai BAI [--aligned_normal BAM --aligned_normal_bai BAI]
 ```
 
 instead of `--reads_normal` / `--reads_tumor`
@@ -74,12 +84,90 @@ instead of `--reads_normal` / `--reads_tumor`
 ## ⚙️ Optional Parameters
 
 ```
---mode       sv_cna       Run only SV and CNA calling  
-             sv_cna_dmr   Run SV, CNA, and DMR calling  
-             all          Run SV, CNA, DMR, and somatic SNV calling (default)
---cosmic        Path to COSMIC genes in tsv format for Wakhan visualization
+--mode         sv_cna       Run only SV and CNA calling
+               sv_cna_dmr   Run SV, CNA, and DMR calling
+               all          Run SV, CNA, DMR, and somatic SNV calling (default)
+--platform     ont          ONT basecalls (default)
+               pacbio       PacBio HiFi
+--genome_name  Sample       Sample name written into Clair3, Wakhan and
+                            DeepSomatic output (default: Sample)
+--contigs      chr1-22,chrX Contigs passed to Wakhan
+--mod_codes                 modkit modification codes. Unset uses the
+                            platform default: 'h,m' for ont, 'm' for pacbio,
+                            since PacBio basecallers do not call 5hmC.
 ```
 
+`--platform` selects the minimap2 preset (`map-ont -k 17` / `map-hifi`), the
+Clair3 platform, the longphase mode (`--ont` / `--pb`), the DeepSomatic
+checkpoint and its variant-calling thresholds, and the modkit modification
+codes.
+
+> The cancer gene list used for Wakhan's plot annotation now ships inside the
+> Wakhan container; the former `--cosmic` parameter has been removed.
+
+
+---
+
+## 📤 Outputs
+
+Published under `lumos_out/` by default (change with `-output-dir XXX`, note the
+single dash).
+
+```
+lumos_out/
+├── phased_vcf/        Clair3 germline calls, phased by longphase
+├── rephased_vcf/      Wakhan hapcorrect output, phase-corrected against coverage
+├── haplotagged_bam/   Tumour BAM with HP tags from WhatsHap
+│                      (tumour-normal splits this into tumor/ and normal/)
+├── severus/           Somatic SV calls
+├── wakhan/            Copy-number profiles, plots and per-chromosome data
+├── deepsomatic/       Somatic SNV/indel calls (ds.merged.vcf.gz)
+└── methylation/       See below
+```
+
+### Methylation files
+
+modkit is run three ways over the haplotagged BAM: once per haplotype and once
+over all reads. Each pileup is also intersected with the CpG island BED.
+
+| File | Contents |
+|---|---|
+| `methyl_hp1.bed.gz`, `methyl_hp2.bed.gz` | Per-CpG-site bedMethyl, one haplotype each. Genome-wide, ~400 MB per sample. |
+| `methyl_total.bed.gz` | The same, pooled over all reads regardless of haplotype. |
+| `methyl_hp1_cpg_islands.bed.gz`, `methyl_hp2_cpg_islands.bed.gz` | The per-haplotype pileups restricted to CpG islands and annotated with the island each site falls in. ~20 MB. |
+| `methyl_total_cpg_islands.bed.gz` | The same for the pooled pileup. |
+| `dmr_hp1_vs_hp2.bed.gz` | `modkit dmr pair`, HP1 against HP2, aggregated per CpG island. |
+| `methyl_*.stats.tsv` | `modkit stats` per island, with `count`/`percent` columns **per modification code**. |
+
+Two things worth knowing when reading these:
+
+- **Modification codes are separate rows.** bedMethyl carries one row per site
+  *per code* (`h` = 5hmC, `m` = 5mC on ONT). So 5mC-only fractions are
+  computable, but a naive per-site read double-counts. The `.stats.tsv` files
+  and columns 11–12 of `dmr_*.bed.gz` give the codes separately; the single
+  fraction columns 13–14 of the DMR file are **5mC + 5hmC combined**.
+- **The `_cpg_islands` files keep all bedMethyl columns**, with the four island
+  columns appended by `bedtools intersect -wa -wb`. They are a *row* subset
+  (islands only), not a column subset.
+- **`.tbi` indexes are not published.** The genome-wide files are not randomly
+  accessible as published; re-index locally with `tabix -p bed` if needed.
+
+### Run reports
+
+Written to the launch directory, timestamped so a `-resume` does not overwrite
+the record of the original run:
+
+```
+pipeline.timeline.<stamp>.html   Per-task execution timeline
+pipeline.report.<stamp>.html     Resource usage summary
+pipeline.trace.<stamp>.txt       Per-task trace, including the container that
+                                 ran and both requested and used resources
+pipeline.manifest.<stamp>.json   Pipeline commit, full parameter set, command
+                                 line and run metadata
+```
+
+The manifest is the file to keep alongside results: it records `commitId`, every
+parameter, and whether the run was resumed.
 
 ---
 
@@ -97,8 +185,8 @@ instead of `--reads_normal` / `--reads_tumor`
   Resume must be launched from the *same* working directory.  
 - **Output directory change** By default, final outputs will be available in `lumos_out` directory.
   You can change it by adding `-output-dir XXX` argument (note single dash)
-- **Nexflow version** Note that the workflow has been tested with Nextflow v25.10.0,
-  and may not run with other versions due to recent synthax changes.
+- **Nextflow version** Note that the workflow has been tested with Nextflow v25.10.0,
+  and may not run with other versions due to recent syntax changes.
 
 ---
 
