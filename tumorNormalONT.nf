@@ -59,30 +59,33 @@ workflow tumorNormalOntWorkflow {
     // Unify BAM/BAI/REF_IDX depending on alignment mode
     def alignTrue = params.aligned_input.toString().toLowerCase() == 'false'
 
+    // The .fai is never read by name, but downstream tools need it staged
+    // next to the reference, so index it once for both alignment modes.
+    fastaIndex(reference)
+    def refIdxCh = fastaIndex.out.ref_idx
+
     // Defaults
     def bamCh
     def baiCh
-    def refIdxCh
+    def NbamCh
+    def NbaiCh
 
     if (alignTrue) {
       // Align from reads
       alignTumor(reference, readsT.collect())
       bamCh    = alignTumor.out.bam
       baiCh    = alignTumor.out.bam_idx
-      refIdxCh = alignTumor.out.ref_idx
 	  
       alignNormal(reference, readsN.collect())
       NbamCh    = alignNormal.out.bam
       NbaiCh    = alignNormal.out.bam_idx
     }
     else {
-      // Use pre-aligned BAM/BAI; ensure we have a fasta index
-      fastaIndex(reference)
+      // Use pre-aligned BAM/BAI
       bamCh    = alignedTumor
       baiCh    = alignedTumorBai
       NbamCh    = alignedNormal
       NbaiCh    = alignedNormalBai
-      refIdxCh = fastaIndex.out.ref_idx
     }
 
     // 2) Clair3 (requires BAM/BAI/REF/REF_IDX)

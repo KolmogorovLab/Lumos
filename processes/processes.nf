@@ -18,7 +18,6 @@ process alignMinimap2 {
     output:
         path 'aligned.bam', emit: bam
         path 'aligned.bam.bai', emit: bam_idx
-        path "${ref}.fai", emit: ref_idx
           
     script:
         """  
@@ -27,7 +26,6 @@ process alignMinimap2 {
           minimap2 -ax map-ont -k 17 -t ${task.cpus} -K 1G -y --eqx ${ref} - | \
           samtools sort -@4 -m 4G > aligned.bam
         samtools index -@8 aligned.bam
-        samtools faidx ${ref}
         """
 }   
 
@@ -74,7 +72,7 @@ process callClair3 {
             --threads=${task.cpus} \
             --platform="ont" \
             --model_path=${modelPath} \
-            --output="clair3_output" \
+            --output="clair3_output"
         """
 }
 
