@@ -137,10 +137,10 @@ process modkitDMR{
         time '10.h'
 
         input:
-            path tumorBed
-		    path tumorBedIdx
-		    path normalBed
-		    path normalBedIdx
+            path hp1Bed
+		    path hp1BedIdx
+		    path hp2Bed
+		    path hp2BedIdx
             path reference
             path referenceIdx
             path cpgbed
@@ -149,7 +149,7 @@ process modkitDMR{
                 path 'dmr.bed', emit:DMRbed
         script:
             """
-            modkit dmr pair -a ${tumorBed} -b ${normalBed} -o ./dmr.bed -r ${cpgbed} --ref ${reference} --base C --threads ${task.cpus}
+            modkit dmr pair -a ${hp1Bed} -b ${hp2Bed} -o ./dmr.bed -r ${cpgbed} --ref ${reference} --base C --threads ${task.cpus}
             """
 }
 
@@ -160,18 +160,18 @@ process modkitStats{
         time '10.h'
 
         input:
-            path tumorBed
-		    path tumorBedIdx
+            path methylBed
+		    path methylBedIdx
             path reference
             path referenceIdx
             path cpgbed
 
         output:
-        	path "${tumorBed.simpleName}.stats.tsv", emit: stats
+        	path "${methylBed.simpleName}.stats.tsv", emit: stats
 
         script:
             """
-            modkit stats ${tumorBed} --regions ${cpgbed} -o ./${tumorBed.simpleName}.stats.tsv --mod-codes "h,m" --threads ${task.cpus}
+            modkit stats ${methylBed} --regions ${cpgbed} -o ./${methylBed.simpleName}.stats.tsv --mod-codes "h,m" --threads ${task.cpus}
             """
 }
 
