@@ -17,7 +17,7 @@ params.reads_tumor = null
 params.reference = null
 params.vntr = null
 params.sv_pon = null
-params.clair3_model = null
+params.clair3_model = null   // override the image's bundled model
 params.cpgs = null
 
 params.genome_name = 'Sample'   // names Wakhan output and the DeepSomatic samples
@@ -55,7 +55,6 @@ workflow tumorOnlyOntWorkflow {
     alignedTumorBai       // BAI (used only if alignment == 'false')
     vntrAnnotation
     svPanelOfNormals
-    clair3Model
     cpgs
 
   main:
@@ -92,8 +91,7 @@ workflow tumorOnlyOntWorkflow {
       bamCh,
       baiCh,
       reference,
-      refIdxCh,
-      clair3Model
+      refIdxCh
     )
 
     // 3) Longphase (requires BAM/BAI/REF/REF_IDX + VCF)
@@ -253,7 +251,6 @@ workflow {
     if (!params.reference)    missing << '--reference'
     if (!params.vntr)         missing << '--vntr'
     if (!params.sv_pon)       missing << '--sv_pon'
-    if (!params.clair3_model) missing << '--clair3_model'
     if (RUN_DMR && !params.cpgs) missing << '--cpgs (required unless --skip dmr)'
 
     def alignTrue = params.aligned_input.toString().toLowerCase() == 'false'
@@ -310,12 +307,11 @@ workflow {
     ref_ch    = Channel.fromPath(params.reference,    checkIfExists:true)
     vntr_ch   = Channel.fromPath(params.vntr,         checkIfExists:true)
     svpon_ch  = Channel.fromPath(params.sv_pon,       checkIfExists:true)
-    clair3_ch = Channel.fromPath(params.clair3_model, checkIfExists:true)
     cpgs_ch   = params.cpgs ? Channel.fromPath(params.cpgs, checkIfExists:true)
                             : Channel.empty()
 
     out = tumorOnlyOntWorkflow(
-      reads_ch, ref_ch, pre_bam_ch, pre_bai_ch, vntr_ch, svpon_ch, clair3_ch, cpgs_ch
+      reads_ch, ref_ch, pre_bam_ch, pre_bai_ch, vntr_ch, svpon_ch, cpgs_ch
     )
 
     publish:

@@ -21,7 +21,7 @@ params.reads_tumor    = null
 params.reads_normal   = null   
 params.reference      = null
 params.vntr           = null
-params.clair3_model   = null
+params.clair3_model   = null   // override the image's bundled model
 params.cpgs           = null
 
 params.genome_name    = 'Sample'      // names Wakhan output and the DeepSomatic samples
@@ -64,7 +64,6 @@ workflow tumorNormalOntWorkflow {
     alignedNormalBai       // BAI (used only if alignment == 'false')
     reference           // fasta
     vntrAnnotation
-    clair3Model
     cpgs
 
   main:
@@ -109,8 +108,7 @@ workflow tumorNormalOntWorkflow {
       NbamCh,
       NbaiCh,
       reference,
-      refIdxCh,
-      clair3Model
+      refIdxCh
     )
 
     // 3) Longphase (requires BAM/BAI/REF/REF_IDX + VCF)
@@ -281,7 +279,6 @@ workflow {
     def missing = []
     if (!params.reference)    missing << '--reference'
     if (!params.vntr)         missing << '--vntr'
-    if (!params.clair3_model) missing << '--clair3_model'
     if (RUN_DMR && !params.cpgs) missing << '--cpgs (required unless --skip dmr)'
 
     def alignTrue = params.aligned_input.toString().toLowerCase() == 'false'
@@ -350,12 +347,11 @@ workflow {
 
     ref_ch    = Channel.fromPath(params.reference,    checkIfExists:true)
     vntr_ch   = Channel.fromPath(params.vntr,         checkIfExists:true)
-    clair3_ch = Channel.fromPath(params.clair3_model, checkIfExists:true)
     cpgs_ch   = params.cpgs ? Channel.fromPath(params.cpgs, checkIfExists:true)
                             : Channel.empty()
 
     out = tumorNormalOntWorkflow(
-      readsT_ch, readsN_ch, pre_bam_ch, pre_bai_ch, pre_bamN_ch, pre_baiN_ch, ref_ch, vntr_ch, clair3_ch, cpgs_ch
+      readsT_ch, readsN_ch, pre_bam_ch, pre_bai_ch, pre_bamN_ch, pre_baiN_ch, ref_ch, vntr_ch, cpgs_ch
     )
 
     publish:

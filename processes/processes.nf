@@ -50,7 +50,7 @@ process fastaIndex {
 }
     
 process callClair3 {
-    container 'docker://hkubal/clair3:v1.0.11'
+    container 'docker://hkubal/clair3:v2.0.6'
     cpus 28
     memory '128 G'
     time '24.h'
@@ -60,23 +60,26 @@ process callClair3 {
         path indexedBai
         path reference
         path referenceIdx
-        path modelPath
 
     output:
         path 'clair3_output/merge_output.vcf.gz', emit: vcf
 
     
     script:
-        // Clair3 calls PacBio HiFi 'hifi'. --model_path is still required on both
-        // platforms; it goes away once the container ships models for each.
+        // Clair3 calls PacBio HiFi 'hifi'. Models ship in the image under
+        // /opt/models; params.clair3_model overrides the platform default.
+        // Note: v2 cannot read v1 TensorFlow models, including ONT's Rerio ones.
         def clair3Platform = params.platform == 'pacbio' ? 'hifi' : 'ont'
+        def clair3Model = params.clair3_model ?: (params.platform == 'pacbio'
+            ? '/opt/models/hifi_revio'
+            : '/opt/models/r1041_e82_400bps_sup_v520')
         """
         /opt/bin/run_clair3.sh \
             --bam_fn=${alignedBam} \
             --ref_fn=${reference} \
             --threads=${task.cpus} \
             --platform="${clair3Platform}" \
-            --model_path=${modelPath} \
+            --model_path=${clair3Model} \
             --sample_name=${params.genome_name} \
             --output="clair3_output"
         """

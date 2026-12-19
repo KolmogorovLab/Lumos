@@ -24,14 +24,14 @@ Currently, the pipeline includes the following steps:
 
 ```bash
 module load nextflow/25.10.0
-nextflow run tumorNormalONT.nf   --reads_tumor tumor.bam   --reads_normal normal.bam   --reference hg38.fasta   --vntr vntr.bed   --clair3_model clair3_models/ont --cpgs cpgs.bed
+nextflow run tumorNormalONT.nf   --reads_tumor tumor.bam   --reads_normal normal.bam   --reference hg38.fasta   --vntr vntr.bed     --cpgs cpgs.bed
 ```
 
 ### Tumor-Only Run
 
 ```bash
 module load nextflow/25.10.0
-nextflow run tumorOnlyONT.nf   --reads_tumor tumor.bam   --reference hg38.fasta   --vntr vntr.bed   --sv_pon PoN_1000G_hg38.tsv.gz   --clair3_model clair3_models/ont --cpgs cpgs.bed
+nextflow run tumorOnlyONT.nf   --reads_tumor tumor.bam   --reference hg38.fasta   --vntr vntr.bed   --sv_pon PoN_1000G_hg38.tsv.gz     --cpgs cpgs.bed
 ```
 
 ### PacBio HiFi
@@ -40,7 +40,7 @@ Add `--platform pacbio` to either command. Everything else is unchanged; the
 file names still say `ONT` but both platforms run from these entry points.
 
 ```bash
-nextflow run tumorOnlyONT.nf   --platform pacbio   --reads_tumor tumor.bam   --reference hg38.fasta   --vntr vntr.bed   --sv_pon PoN_1000G_hg38.tsv.gz   --clair3_model clair3_models/hifi --cpgs cpgs.bed
+nextflow run tumorOnlyONT.nf   --platform pacbio   --reads_tumor tumor.bam   --reference hg38.fasta   --vntr vntr.bed   --sv_pon PoN_1000G_hg38.tsv.gz     --cpgs cpgs.bed
 ```
 
 > **Tip:** Always run inside an interactive session or with `sbatch` — **not** on the Biowulf head node.  
@@ -68,7 +68,6 @@ nextflow run tumorOnlyONT.nf   --platform pacbio   --reads_tumor tumor.bam   --r
 ```
 --reference     Reference FASTA  
 --vntr          BED file of tandem repeats (must be ordered)(e.g. ./annot/human_GRCh38_no_alt_analysis_set.trf.bed)
---clair3_model  Path to Clair3 model  
 --cpgs          CpG island BED file, required unless --skip dmr (e.g. ./annot/hg38_cpg_cleaned.bed)
 ```
 
@@ -98,6 +97,11 @@ instead of `--reads_normal` / `--reads_tumor`
 --mod_codes                 modkit modification codes. Unset uses the
                             platform default: 'h,m' for ont, 'm' for pacbio,
                             since PacBio basecallers do not call 5hmC.
+--clair3_model              Override the Clair3 model. Unset uses the model
+                            bundled in the Clair3 image:
+                            /opt/models/r1041_e82_400bps_sup_v520 for ont
+                            (R10.4.1 E8.2, Dorado sup), /opt/models/hifi_revio
+                            for pacbio.
 ```
 
 `--platform` selects the minimap2 preset (`map-ont -k 17` / `map-hifi`), the
