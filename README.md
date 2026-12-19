@@ -138,7 +138,7 @@ lumos_out/
 
 | File | What it is |
 |---|---|
-| `ds.merged.vcf.gz` | Every DeepSomatic record, ~12M per sample, of which ~90k are PASS |
+| `ds.merged.vcf.gz` | Every DeepSomatic record, PASS and non-PASS alike |
 | `ds.somatic_pass.phased.vcf.gz` | PASS records only, with each somatic SNV assigned to a haplotype |
 
 The phased VCF is produced by `bin/phase_somatic_mutations.py`, which counts
@@ -159,9 +159,9 @@ over all reads. Each pileup is also intersected with the CpG island BED.
 
 | File | Contents |
 |---|---|
-| `methyl_hp1.bed.gz`, `methyl_hp2.bed.gz` | Per-CpG-site bedMethyl, one haplotype each. Genome-wide, ~400 MB per sample. |
+| `methyl_hp1.bed.gz`, `methyl_hp2.bed.gz` | Per-CpG-site bedMethyl, one haplotype each. Genome-wide. |
 | `methyl_total.bed.gz` | The same, pooled over all reads regardless of haplotype. |
-| `methyl_hp1_cpg_islands.bed.gz`, `methyl_hp2_cpg_islands.bed.gz` | The per-haplotype pileups restricted to CpG islands and annotated with the island each site falls in. ~20 MB. |
+| `methyl_hp1_cpg_islands.bed.gz`, `methyl_hp2_cpg_islands.bed.gz` | The per-haplotype pileups restricted to CpG islands and annotated with the island each site falls in. |
 | `methyl_total_cpg_islands.bed.gz` | The same for the pooled pileup. |
 | `dmr_hp1_vs_hp2.bed.gz` | `modkit dmr pair`, HP1 against HP2, aggregated per CpG island. |
 | `methyl_*.stats.tsv` | `modkit stats` per island, with `count`/`percent` columns **per modification code**. |

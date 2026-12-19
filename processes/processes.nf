@@ -249,7 +249,7 @@ process modkitPileupTotal{
             """
 }
 
-def SEVERUS_DOCKER = 'docker://mkolmogo/severus:1.8dev'
+def SEVERUS_DOCKER = 'docker://mkolmogo/severus:1.8-033ccb3'
 
 process severusTumorOnly {
     container SEVERUS_DOCKER
