@@ -13,26 +13,9 @@ include { fastaIndex as fastaIndex } from "./processes/processes.nf"
 
 
 // ---------- default user params ----------
-params.reads_tumor = null
-params.reference = null
-params.vntr = null
-params.sv_pon = null
-params.clair3_model = null   // override the image's bundled model
-params.cpgs = null
-
-params.genome_name = 'Sample'   // names Wakhan output and the DeepSomatic samples
-
-params.skip = null         // comma-separated stages to skip: dmr, snv.
-                                 // SV and CNA always run.
-
-params.contigs   = 'chr1-22,chrX'   // Wakhan --contigs
-params.platform  = null     // REQUIRED: ont | pacbio
-params.mod_codes = null     // modkit mod codes; unset = the platform's
-                            // defaults, ont 'h,m' and pacbio 'm'
-
-params.aligned_input = 'false'        // 'true' | 'false'
-params.aligned_tumor = null
-params.aligned_tumor_bai = null
+//Parameter defaults are declared in nextflow.config, not here: a script-level
+//`params.x = ...` is invisible to included modules, because `include` resolves
+//before it runs. See the params block there.
 
 //SV and CNA always run; dmr and snv can be skipped individually.
 def SKIPPABLE = ['dmr','snv'] as Set
@@ -263,6 +246,12 @@ workflow {
     if (!params.vntr)         missing << '--vntr'
     if (!params.sv_pon)       missing << '--sv_pon'
     if (!params.platform)     missing << '--platform (ont or pacbio)'
+    //These have config defaults, so a null means the config was not picked up.
+    //Without the check a null is interpolated into the command line as the
+    //string 'null' instead of failing -- which is how `--contigs null` reached
+    //Wakhan and cost a run.
+    if (!params.contigs)     missing << '--contigs'
+    if (!params.genome_name) missing << '--genome_name'
     if (RUN_DMR && !params.cpgs) missing << '--cpgs (required unless --skip dmr)'
 
     def alignTrue = params.aligned_input.toString().toLowerCase() == 'false'
