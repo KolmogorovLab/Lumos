@@ -30,7 +30,7 @@ params.skip           = null         // comma-separated stages to skip: dmr, snv
                                            // SV and CNA always run.
 
 params.contigs        = 'chr1-22,chrX' // Wakhan --contigs
-params.platform       = 'ont'         // ont | pacbio
+params.platform       = null          // REQUIRED: ont | pacbio
 params.mod_codes      = null          // modkit mod codes; unset = the platform's
                                       // defaults, ont 'h,m' and pacbio 'm'
 
@@ -279,6 +279,7 @@ workflow {
     def missing = []
     if (!params.reference)    missing << '--reference'
     if (!params.vntr)         missing << '--vntr'
+    if (!params.platform)     missing << '--platform (ont or pacbio)'
     if (RUN_DMR && !params.cpgs) missing << '--cpgs (required unless --skip dmr)'
 
     def alignTrue = params.aligned_input.toString().toLowerCase() == 'false'

@@ -24,14 +24,14 @@ Currently, the pipeline includes the following steps:
 
 ```bash
 module load nextflow/25.10.0
-nextflow run tumorNormalONT.nf   --reads_tumor tumor.bam   --reads_normal normal.bam   --reference hg38.fasta   --vntr vntr.bed     --cpgs cpgs.bed
+nextflow run tumorNormalONT.nf   --platform ont   --reads_tumor tumor.bam   --reads_normal normal.bam   --reference hg38.fasta   --vntr vntr.bed     --cpgs cpgs.bed
 ```
 
 ### Tumor-Only Run
 
 ```bash
 module load nextflow/25.10.0
-nextflow run tumorOnlyONT.nf   --reads_tumor tumor.bam   --reference hg38.fasta   --vntr vntr.bed   --sv_pon PoN_1000G_hg38.tsv.gz     --cpgs cpgs.bed
+nextflow run tumorOnlyONT.nf   --platform ont   --reads_tumor tumor.bam   --reference hg38.fasta   --vntr vntr.bed   --sv_pon PoN_1000G_hg38.tsv.gz     --cpgs cpgs.bed
 ```
 
 ### PacBio HiFi
@@ -68,6 +68,9 @@ nextflow run tumorOnlyONT.nf   --platform pacbio   --reads_tumor tumor.bam   --r
 ```
 --reference     Reference FASTA  
 --vntr          BED file of tandem repeats (must be ordered)(e.g. ./annot/human_GRCh38_no_alt_analysis_set.trf.bed)
+--platform      Sequencing platform: `ont` or `pacbio`. No default - it selects
+                the aligner preset, variant-caller models and modification codes,
+                so a wrong value silently produces wrong results rather than an error.
 --cpgs          CpG island BED file, required unless --skip dmr (e.g. ./annot/hg38_cpg_cleaned.bed)
 ```
 
@@ -89,8 +92,6 @@ instead of `--reads_normal` / `--reads_tumor`
                             Default: nothing skipped. Alignment, small-variant
                             calling, phasing, haplotagging, SV and CNA always
                             run and cannot be skipped.
---platform     ont          ONT basecalls (default)
-               pacbio       PacBio HiFi
 --genome_name  Sample       Sample name written into Clair3, Wakhan and
                             DeepSomatic output (default: Sample)
 --contigs      chr1-22,chrX Contigs passed to Wakhan
