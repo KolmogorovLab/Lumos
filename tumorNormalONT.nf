@@ -3,7 +3,7 @@ nextflow.enable.dsl     = 2
 //nextflow.preview.output = true   //uncomment for for 25.04.2
 
 
-include { callClair3; phaseLongphase; severusTumorNormal; wakhanCNATN; wakhanHapcorrectTN; modkitDMR; modkitPileupTotal; modkitPileupByHaplotype; deepsomaticTumorNormal } from "./processes/processes.nf"
+include { callClair3; phaseLongphase; phaseSomatic; severusTumorNormal; wakhanCNATN; wakhanHapcorrectTN; modkitDMR; modkitPileupTotal; modkitPileupByHaplotype; deepsomaticTumorNormal } from "./processes/processes.nf"
 include { alignMinimap2 as alignTumor } from "./processes/processes.nf"
 include { alignMinimap2 as alignNormal } from "./processes/processes.nf"
 include { fastaIndex as fastaIndex } from "./processes/processes.nf"
@@ -181,16 +181,16 @@ workflow tumorNormalOntWorkflow {
     // 8) Modkit pileups, DMR and stats (skip with --skip dmr)
     if (RUN_DMR) {
       modkitPileupByHaplotype(
-        haplotagTumor.out.bam,
-        haplotagTumor.out.bam_idx,
+      haplotagTumor.out.bam,
+      haplotagTumor.out.bam_idx,
         reference,
         refIdxCh,
 	cpgs
       )
 
       modkitPileupTotal(
-        haplotagTumor.out.bam,
-        haplotagTumor.out.bam_idx,
+      haplotagTumor.out.bam,
+      haplotagTumor.out.bam_idx,
         reference,
         refIdxCh,
 	cpgs
@@ -247,7 +247,19 @@ workflow tumorNormalOntWorkflow {
         reference,
         refIdxCh
       )
+
+      // Haplotype-assign the somatic SNVs, on the tumour haplotagging.
+      // Takes the full ds.merged.vcf.gz: the script's --drop-non-pass does
+      // the PASS filtering itself.
+      phaseSomatic(
+        deepsomaticTumorNormal.out.deepsomaticOutput,
+        haplotagTumor.out.bam,
+        haplotagTumor.out.bam_idx
+      )
+
+      // Both land in deepsomatic/, so they travel as one channel
       deepSomCh = deepsomaticTumorNormal.out.deepsomaticOutput
+        .mix(phaseSomatic.out.phasedSomaticVcf)
     }
 
   emit:

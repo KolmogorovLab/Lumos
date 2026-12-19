@@ -130,9 +130,27 @@ lumos_out/
 │                      (tumour-normal splits this into tumor/ and normal/)
 ├── severus/           Somatic SV calls
 ├── wakhan/            Copy-number profiles, plots and per-chromosome data
-├── deepsomatic/       Somatic SNV/indel calls (ds.merged.vcf.gz)
+├── deepsomatic/       Somatic SNV/indel calls (see below)
 └── methylation/       See below
 ```
+
+### DeepSomatic files
+
+| File | What it is |
+|---|---|
+| `ds.merged.vcf.gz` | Every DeepSomatic record, ~12M per sample, of which ~90k are PASS |
+| `ds.somatic_pass.phased.vcf.gz` | PASS records only, with each somatic SNV assigned to a haplotype |
+
+The phased VCF is produced by `bin/phase_somatic_mutations.py`, which counts
+HP-tagged reads over each site in the haplotagged BAM and adds `HP_ALT`,
+`HP_COV` and `PHASE_STATUS` to INFO, rewriting `GT`/`PS` in the sample column
+(`HP1` -> `1|0`, `HP2` -> `0|1`, `BOTH` -> `1|1`; anything else is left
+unphased). It reads `ds.merged.vcf.gz` directly and does its own PASS filtering
+via `--drop-non-pass`, so no filtering step sits between the two.
+
+Indels are copied through unphased: ALT-read counting is only done for SNVs.
+
+Skipped together with DeepSomatic under `--skip snv`.
 
 ### Methylation files
 

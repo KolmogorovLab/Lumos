@@ -3,7 +3,7 @@ nextflow.enable.dsl     = 2
 //nextflow.preview.output = true   //uncomment for for 25.04.2
 
 
-include { alignMinimap2; callClair3; phaseLongphase; deepsomaticTumorOnly;
+include { alignMinimap2; callClair3; phaseLongphase; deepsomaticTumorOnly; phaseSomatic;
           modkitDMR; modkitPileupByHaplotype; modkitPileupTotal;
           severusTumorOnly; haplotagWhatshap; wakhanCNA; wakhanHapcorrect } from "./processes/processes.nf"
 include { modkitStats as modkitStatsHP1   } from "./processes/processes.nf"
@@ -156,16 +156,16 @@ workflow tumorOnlyOntWorkflow {
     // 8) Modkit pileups, DMR and stats (skip with --skip dmr)
     if (RUN_DMR) {
       modkitPileupByHaplotype(
-        haplotagWhatshap.out.bam,
-        haplotagWhatshap.out.bam_idx,
+      haplotagWhatshap.out.bam,
+      haplotagWhatshap.out.bam_idx,
         reference,
         refIdxCh,
 	cpgs
       )
 
       modkitPileupTotal(
-        haplotagWhatshap.out.bam,
-        haplotagWhatshap.out.bam_idx,
+      haplotagWhatshap.out.bam,
+      haplotagWhatshap.out.bam_idx,
         reference,
         refIdxCh,
 	cpgs
@@ -220,7 +220,18 @@ workflow tumorOnlyOntWorkflow {
         reference,
         refIdxCh
       )
+
+      // Haplotype-assign the somatic SNVs. Takes the full ds.merged.vcf.gz:
+      // the script's --drop-non-pass does the PASS filtering itself.
+      phaseSomatic(
+        deepsomaticTumorOnly.out.deepsomaticOutput,
+        haplotagWhatshap.out.bam,
+        haplotagWhatshap.out.bam_idx
+      )
+
+      // Both land in deepsomatic/, so they travel as one channel
       deepSomCh = deepsomaticTumorOnly.out.deepsomaticOutput
+        .mix(phaseSomatic.out.phasedSomaticVcf)
     }
 
   emit:

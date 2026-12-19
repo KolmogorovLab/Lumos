@@ -411,6 +411,38 @@ process wakhanCNATN {
 
 def DEEPSOMATIC_DOCKER = 'docker://google/deepsomatic:1.9.0'
 
+//Assigns each somatic SNV to a haplotype by counting HP-tagged reads over it,
+//rewriting GT/PS and adding HP_ALT, HP_COV and PHASE_STATUS. Runs in the
+//whatshap image because it needs pysam, which whatshap already depends on.
+//
+//Fed DeepSomatic's full ds.merged.vcf.gz: --drop-non-pass does the PASS
+//filtering itself, so no step upstream has to, and swapping the DeepSomatic
+//runner cannot break it. The sample column is read from the VCF, which carries
+//exactly one; the script errors rather than guess if that ever changes.
+process phaseSomatic {
+    container 'docker://mkolmogo/whatshap:2.3'
+    cpus 16
+    memory '32 G'
+    time '8.h'
+
+    input:
+        path somaticVcf
+        path haplotaggedBam, stageAs: "haplotagged.bam"
+        path haplotaggedBai, stageAs: "haplotagged.bam.bai"
+
+    output:
+        path 'ds.somatic_pass.phased.vcf.gz', emit: phasedSomaticVcf
+
+    script:
+        """
+        phase_somatic_mutations.py ${somaticVcf} haplotagged.bam \
+            --drop-non-pass \
+            --out-vcf ds.somatic_pass.phased.vcf.gz \
+            -t ${task.cpus}
+        """
+}
+
+
 process deepsomaticTumorOnly {
     def genomeName = params.genome_name
     def outDir = "deepsomatic_out"
