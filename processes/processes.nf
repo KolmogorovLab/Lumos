@@ -302,7 +302,7 @@ process severusTumorNormal {
         """
 }
 
-def WAKHAN_DOCKER = 'docker://mkolmogo/wakhan:0.5.0dev'
+def WAKHAN_DOCKER = 'docker://mkolmogo/wakhan:0.5.0-bfd10f7'
 def WAKHAN_BIN = 50000
 
 process wakhanHapcorrect {

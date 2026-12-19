@@ -110,8 +110,9 @@ Clair3 platform, the longphase mode (`--ont` / `--pb`), the DeepSomatic
 checkpoint and its variant-calling thresholds, and the modkit modification
 codes.
 
-> The cancer gene list used for Wakhan's plot annotation now ships inside the
-> Wakhan container; the former `--cosmic` parameter has been removed.
+> The cancer gene list used for Wakhan's plot annotation ships inside the
+> Wakhan container (`mkolmogo/wakhan:0.5.0-bfd10f7`); the former `--cosmic`
+> parameter has been removed.
 
 
 ---
