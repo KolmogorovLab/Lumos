@@ -308,6 +308,17 @@ workflow {
     if (missing) error "Missing required arguments: ${missing.join(', ')}"
 
     log.info "Skipped: ${params.skip ?: 'none'} | Pre-aligned input: ${params.aligned_input}"
+    //Logged here, not with .view on the channels: .view prints as items flow
+    //through, so those lines landed scattered through the run instead of up top.
+    if (alignTrue) {
+      log.info "Tumor reads: ${params.reads_tumor}"
+      log.info "Normal reads: ${params.reads_normal}"
+    } else {
+      log.info "Tumor BAM: ${params.aligned_tumor}"
+      log.info "Tumor BAI: ${params.aligned_tumor_bai}"
+      log.info "Normal BAM: ${params.aligned_normal}"
+      log.info "Normal BAI: ${params.aligned_normal_bai}"
+    }
 
     // Provenance: what code, what settings, what containers. Written on
     // completion so a published result can always be traced back to a run.
@@ -341,22 +352,16 @@ workflow {
     readsT_ch = alignTrue
        ? Channel.fromPath(params.reads_tumor.split(" ").toList(), checkIfExists: true)
        : Channel.empty()
-    readsT_ch.view{it -> "Tumor reads: $it"}
 	
     readsN_ch = alignTrue
        ? Channel.fromPath(params.reads_normal.split(" ").toList(), checkIfExists: true)
        : Channel.empty()
-    readsN_ch.view{it -> "Normal reads: $it"}
     
     pre_bam_ch = !alignTrue ? Channel.fromPath(params.aligned_tumor, checkIfExists:true) : Channel.empty()
     pre_bai_ch = !alignTrue ? Channel.fromPath(params.aligned_tumor_bai, checkIfExists:true) : Channel.empty()
     pre_bamN_ch = !alignTrue ? Channel.fromPath(params.aligned_normal, checkIfExists:true) : Channel.empty()
     pre_baiN_ch = !alignTrue ? Channel.fromPath(params.aligned_normal_bai, checkIfExists:true) : Channel.empty()
 
-    pre_bam_ch.view { "Tumor BAM: $it" }
-    pre_bai_ch.view { "Tumor BAI: $it" }
-    pre_bamN_ch.view { "Normal BAM: $it" }
-    pre_baiN_ch.view { "Normal BAI: $it" }
 
     ref_ch    = Channel.fromPath(params.reference,    checkIfExists:true)
     vntr_ch   = Channel.fromPath(params.vntr,         checkIfExists:true)

@@ -275,6 +275,14 @@ workflow {
     if (missing) error "Missing required arguments: ${missing.join(', ')}"
 
     log.info "Skipped: ${params.skip ?: 'none'} | Pre-aligned input: ${params.aligned_input}"
+    //Logged here, not with .view on the channels: .view prints as items flow
+    //through, so those lines landed scattered through the run instead of up top.
+    if (alignTrue) {
+      log.info "Input reads: ${params.reads_tumor}"
+    } else {
+      log.info "Tumor BAM: ${params.aligned_tumor}"
+      log.info "Tumor BAI: ${params.aligned_tumor_bai}"
+    }
 
     // Provenance: what code, what settings, what containers. Written on
     // completion so a published result can always be traced back to a run.
@@ -308,13 +316,9 @@ workflow {
     reads_ch = alignTrue
        ? Channel.fromPath(params.reads_tumor.split(" ").toList(), checkIfExists: true)
        : Channel.empty()
-    reads_ch.view{it -> "Input reads: $it"}
     
     pre_bam_ch = !alignTrue ? Channel.fromPath(params.aligned_tumor, checkIfExists:true) : Channel.empty()
     pre_bai_ch = !alignTrue ? Channel.fromPath(params.aligned_tumor_bai, checkIfExists:true) : Channel.empty()
-
-    pre_bam_ch.view { "Tumor BAM: $it" }
-    pre_bai_ch.view { "Tumor BAI: $it" }
 
     ref_ch    = Channel.fromPath(params.reference,    checkIfExists:true)
     vntr_ch   = Channel.fromPath(params.vntr,         checkIfExists:true)
